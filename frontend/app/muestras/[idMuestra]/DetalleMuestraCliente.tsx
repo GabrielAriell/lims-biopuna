@@ -2,15 +2,28 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, FileDown, Image as ImagenIcono, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarCheck2,
+  FileDown,
+  Image as ImagenIcono,
+  Plus,
+  Trash2,
+} from "lucide-react";
 
 import Cargando from "@/components/Cargando";
 import MarcoDashboard from "@/components/MarcoDashboard";
+import ModalRegistrarCorrida from "@/components/ModalRegistrarCorrida";
 import { useSesion } from "@/components/ProveedorSesion";
 import Semaforo from "@/components/Semaforo";
 import { eliminarEnsayo, listarEnsayos } from "@/lib/api-ensayos";
 import { obtenerMuestra } from "@/lib/api-muestras";
 import { exportarMuestraExcel, exportarMuestraPdf } from "@/lib/api-reportes";
+import {
+  DIAS_RECOMENDADOS_ANALISIS,
+  corridaFueraDePlazo,
+  diasDesdeCorrida,
+} from "@/lib/plazos";
 import { calcularRelacionAG, esNombreAlbumina, evaluarValor } from "@/lib/rangos-referencia";
 import type { EnsayoGuardado } from "@/lib/tipos-ensayos";
 import type { Muestra } from "@/lib/tipos-muestras";
@@ -70,6 +83,14 @@ export default function DetalleMuestraCliente({
   const [error, setError] = useState<string | null>(null);
   const [exportando, setExportando] = useState<string | null>(null);
   const [eliminando, setEliminando] = useState<number | null>(null);
+  const [modalCorrida, setModalCorrida] = useState(false);
+
+  const diasCorrida = muestra ? diasDesdeCorrida(muestra) : null;
+  const analisisAtrasado =
+    Boolean(muestra) &&
+    !muestra?.analizada &&
+    diasCorrida != null &&
+    diasCorrida > DIAS_RECOMENDADOS_ANALISIS;
 
   async function recargarDetalle() {
     const [m, e] = await Promise.all([obtenerMuestra(idMuestra), listarEnsayos(idMuestra)]);
@@ -172,12 +193,18 @@ export default function DetalleMuestraCliente({
                       · {muestra.especie}
                     </span>
                   </h2>
-                  <Semaforo estado={muestra.estado_48h} />
+                  <Semaforo
+                    estado={muestra.estado_48h}
+                    horas={muestra.horas_transcurridas}
+                    analizada={muestra.analizada}
+                  />
                 </div>
                 <p className="mt-1 text-sm text-slate-600">
                   {muestra.localidad_puna} · Extraída{" "}
-                  {fechaHora(muestra.fecha_hora_extraccion)} ·{" "}
-                  {num(muestra.horas_transcurridas, 1)} h transcurridas
+                  {fechaHora(muestra.fecha_hora_extraccion)}
+                  {muestra.fecha_corrida
+                    ? ` · Corrida ${fechaHora(muestra.fecha_corrida)}`
+                    : ` · ${num(muestra.horas_transcurridas, 1)} h transcurridas`}
                 </p>
               </div>
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
@@ -217,16 +244,132 @@ export default function DetalleMuestraCliente({
               <Campo etiqueta="Extracción">
                 {fechaHora(muestra.fecha_hora_extraccion)}
               </Campo>
-              <Campo etiqueta="Horas transcurridas">
-                {num(muestra.horas_transcurridas, 1)} h
+              <Campo etiqueta="Corrida (tira obtenida)">
+                {muestra.fecha_corrida
+                  ? fechaHora(muestra.fecha_corrida)
+                  : "Sin registrar"}
+              </Campo>
+              <Campo etiqueta="Horas hasta la corrida">
+                {muestra.fecha_corrida
+                  ? `${num(muestra.horas_transcurridas, 1)} h`
+                  : `${num(muestra.horas_transcurridas, 1)} h desde la extracción`}
               </Campo>
               <Campo etiqueta="Estado 48 h">
-                <Semaforo estado={muestra.estado_48h} />
+                <Semaforo
+                  estado={muestra.estado_48h}
+                  horas={muestra.horas_transcurridas}
+                  analizada={muestra.analizada}
+                />
+              </Campo>
+              <Campo etiqueta="Días desde la corrida">
+                {(() => {
+                  const dias = diasDesdeCorrida(muestra);
+                  return dias == null
+                    ? "—"
+                    : `${num(dias, 1)} ${dias === 1 ? "día" : "días"}`;
+                })()}
+              </Campo>
+              <Campo etiqueta="Análisis">
+                {muestra.analizada
+                  ? muestra.primera_analisis
+                    ? fechaHora(muestra.primera_analisis)
+                    : "Guardado"
+                  : "Pendiente"}
               </Campo>
               <Campo etiqueta="ID muestra / campaña">
                 #{muestra.id_muestra} / #{muestra.id_campana}
               </Campo>
             </dl>
+
+            <div className="mt-5 border-t border-slate-100 pt-5">
+              {muestra.fecha_corrida ? (
+                <div
+                  className={`flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-start sm:justify-between ${
+                    muestra.analizada
+                      ? "border-slate-200 bg-slate-50"
+                      : analisisAtrasado
+                        ? "border-red-200 bg-red-50"
+                        : "border-sky-200 bg-sky-50"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    {muestra.analizada ? (
+                      <>
+                        <p className="text-sm font-semibold text-slate-800">
+                          Tira analizada
+                        </p>
+                        <p className="mt-0.5 text-sm text-slate-600">
+                          Se guardó la densitometría
+                          {diasCorrida == null
+                            ? "."
+                            : ` ${num(diasCorrida, 1)} ${diasCorrida === 1 ? "día" : "días"} después de la corrida.`}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p
+                          className={`text-sm font-semibold ${
+                            analisisAtrasado ? "text-red-900" : "text-sky-900"
+                          }`}
+                        >
+                          Tira obtenida, pendiente de análisis
+                        </p>
+                        <p
+                          className={`mt-0.5 text-sm ${
+                            analisisAtrasado ? "text-red-800" : "text-sky-800"
+                          }`}
+                        >
+                          Se recomienda analizarla antes de{" "}
+                          {DIAS_RECOMENDADOS_ANALISIS} días para una mejor
+                          lectura.{" "}
+                          {diasCorrida == null
+                            ? ""
+                            : analisisAtrasado
+                              ? `Ya pasaron ${num(diasCorrida, 1)} días desde la corrida.`
+                              : `Quedan ${num(DIAS_RECOMENDADOS_ANALISIS - diasCorrida, 1)} días.`}
+                        </p>
+                      </>
+                    )}
+                    {corridaFueraDePlazo(muestra) && (
+                      <p className="mt-1.5 text-xs font-semibold text-red-700">
+                        La corrida se registró después de las 48 h desde la
+                        extracción ({num(muestra.horas_transcurridas, 1)} h).
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setModalCorrida(true)}
+                    className={BOTON_LINEA}
+                  >
+                    <CalendarCheck2 className="h-4 w-4" />
+                    Corregir corrida
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-amber-900">
+                      La corrida todavía no está registrada
+                    </p>
+                    <p className="mt-0.5 text-sm text-amber-800">
+                      Registrá la fecha en que se obtuvo la tira para detener el
+                      plazo de 48 h y empezar a contar los{" "}
+                      {DIAS_RECOMENDADOS_ANALISIS} días recomendados para la
+                      densitometría.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setModalCorrida(true)}
+                    className={BOTON_PRIMARIO}
+                  >
+                    <CalendarCheck2 className="h-4 w-4" />
+                    Registrar corrida
+                  </button>
+                </div>
+              )}
+            </div>
           </section>
         )}
 
@@ -261,8 +404,13 @@ export default function DetalleMuestraCliente({
                         Ensayo #{ensayo.id_ensayo}
                       </h3>
                       <p className="mt-0.5 text-sm text-slate-600">
-                        Corrida: {fechaHora(ensayo.fecha_corrida)} · PT:{" "}
-                        {num(ensayo.proteinas_totales_g_dl)} g/dL · Método:{" "}
+                        Corrida: {fechaHora(ensayo.fecha_corrida)}
+                        {ensayo.creado_en
+                          ? ` · Análisis: ${fechaHora(ensayo.creado_en)}`
+                          : ""}
+                      </p>
+                      <p className="text-sm text-slate-600">
+                        PT: {num(ensayo.proteinas_totales_g_dl)} g/dL · Método:{" "}
                         {ensayo.metodo_lectura}
                       </p>
                       <p className="text-sm text-slate-600">
@@ -446,6 +594,17 @@ export default function DetalleMuestraCliente({
           </section>
         )}
       </div>
+
+      {muestra && modalCorrida && (
+        <ModalRegistrarCorrida
+          muestra={muestra}
+          onCerrar={() => setModalCorrida(false)}
+          onRegistrada={(actualizada) => {
+            setMuestra(actualizada);
+            setModalCorrida(false);
+          }}
+        />
+      )}
     </MarcoDashboard>
   );
 }

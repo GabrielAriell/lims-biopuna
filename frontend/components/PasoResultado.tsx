@@ -5,6 +5,11 @@ import { Download } from "lucide-react";
 
 import { useGuardarEnsayo } from "@/hooks/useGuardarEnsayo";
 import { useSesion } from "@/components/ProveedorSesion";
+import {
+  DIAS_RECOMENDADOS_ANALISIS,
+  corridaFueraDePlazo,
+  diasDesdeCorrida,
+} from "@/lib/plazos";
 import { puedeEscribir } from "@/lib/sesion";
 import {
   dataUrlABlob,
@@ -60,6 +65,11 @@ export default function PasoResultado({
     problemas.length === 0 &&
     proteinas !== null &&
     tienePermisoEscritura;
+
+  const diasCorrida = muestra ? diasDesdeCorrida(muestra) : null;
+  const analisisAtrasado =
+    diasCorrida != null && diasCorrida > DIAS_RECOMENDADOS_ANALISIS;
+  const corridaTarde = muestra ? corridaFueraDePlazo(muestra) : false;
 
   async function enviar() {
     if (!listo || proteinas === null) return;
@@ -176,11 +186,36 @@ export default function PasoResultado({
         </p>
       ))}
 
-      {muestraFueraDePlazo && (
+      {muestra && diasCorrida != null && (
+        <p
+          className={`rounded-lg border p-3 text-sm ${
+            analisisAtrasado
+              ? "border-red-200 bg-red-50 text-red-800"
+              : "border-sky-200 bg-sky-50 text-sky-800"
+          }`}
+        >
+          <strong>Plazo de análisis:</strong> la corrida fue hace{" "}
+          {diasCorrida.toFixed(1)} días.{" "}
+          {analisisAtrasado
+            ? `Se recomienda analizar la tira antes de ${DIAS_RECOMENDADOS_ANALISIS} días para una mejor lectura; pasado ese plazo el resultado puede ser menos confiable.`
+            : `Quedan ${(DIAS_RECOMENDADOS_ANALISIS - diasCorrida).toFixed(1)} días del plazo recomendado de ${DIAS_RECOMENDADOS_ANALISIS} días para una mejor lectura.`}
+        </p>
+      )}
+
+      {muestra && corridaTarde && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <strong>Corrida fuera de plazo:</strong> la muestra se corrió{" "}
+          {muestra.horas_transcurridas.toFixed(1)} h después de la extracción
+          (más de 48 h). El ensayo se puede guardar igual para mantener la
+          trazabilidad.
+        </p>
+      )}
+
+      {muestraFueraDePlazo && !corridaTarde && (
         <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-          <strong>Muestra fuera de plazo:</strong> superó las 48 h. Al guardar
-          se pedirá confirmación para registrar el ensayo igualmente y mantener
-          la trazabilidad.
+          <strong>Muestra fuera de plazo:</strong> superó las 48 h desde la
+          extracción. Al guardar se pedirá confirmación para registrar el ensayo
+          igualmente y mantener la trazabilidad.
         </p>
       )}
 

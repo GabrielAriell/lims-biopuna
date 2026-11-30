@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
 import Cargando from "./Cargando";
 import Semaforo from "./Semaforo";
+import { DIAS_RECOMENDADOS_ANALISIS, diasDesdeCorrida } from "@/lib/plazos";
 import type { Muestra } from "@/lib/tipos-muestras";
 
 type Props = {
@@ -129,34 +131,79 @@ export default function PasoMuestra({
                   muestra.fecha_hora_extraccion,
                 );
                 return (
-                  <button
+                  <div
                     key={muestra.id_muestra}
-                    type="button"
-                    onClick={() => onElegir(muestra)}
-                    aria-pressed={activa}
-                    className={`block w-full rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 ${
+                    className={`rounded-xl border transition-colors ${
                       activa
                         ? "border-emerald-600 bg-emerald-50"
                         : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
                     }`}
                   >
-                    <span className="block text-[15px] font-semibold text-slate-900">
-                      {lineaMuestra(muestra)}
-                    </span>
-                    <span className="mt-0.5 block text-sm text-slate-500">
-                      {extraccion && `Extraída ${extraccion} · `}
-                      {muestra.horas_transcurridas.toFixed(1)} h
-                    </span>
-                    <span className="mt-2 block">
-                      <Semaforo estado={muestra.estado_48h} />
-                    </span>
-                    {activa && fueraDePlazo && (
-                      <span className="mt-2 block rounded-md bg-red-50 px-2 py-1 text-xs font-medium text-red-700">
-                        Fuera de plazo: se pedirá confirmación antes de guardar,
-                        para mantener la trazabilidad.
+                    <button
+                      type="button"
+                      onClick={() => onElegir(muestra)}
+                      aria-pressed={activa}
+                      className="block w-full p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 rounded-xl"
+                    >
+                      <span className="block text-[15px] font-semibold text-slate-900">
+                        {lineaMuestra(muestra)}
                       </span>
+                      <span className="mt-0.5 block text-sm text-slate-500">
+                        {extraccion && `Extraída ${extraccion} · `}
+                        {muestra.fecha_corrida
+                          ? `Corrida ${formatearExtraccion(muestra.fecha_corrida)}`
+                          : `${muestra.horas_transcurridas.toFixed(1)} h desde extracción`}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-slate-500">
+                        {muestra.fecha_corrida
+                          ? muestra.analizada
+                            ? "Corrida registrada y análisis guardado."
+                            : "Corrida registrada: falta la densitometría."
+                          : "Sin corrida registrada: registrala al momento de correr la tira."}
+                      </span>
+                      <span className="mt-2 block">
+                        <Semaforo
+                          estado={muestra.estado_48h}
+                          horas={muestra.horas_transcurridas}
+                          analizada={muestra.analizada}
+                        />
+                      </span>
+                      {activa && fueraDePlazo && (
+                        <span className="mt-2 block rounded-md bg-red-50 px-2 py-1 text-xs font-medium text-red-700">
+                          Fuera de plazo: se pedirá confirmación antes de guardar,
+                          para mantener la trazabilidad.
+                        </span>
+                      )}
+                      {activa &&
+                        muestra.estado_48h === "procesada" &&
+                        !muestra.analizada && (
+                          <span className="mt-2 block rounded-md bg-sky-50 px-2 py-1 text-xs font-medium text-sky-700">
+                            Tira obtenida
+                            {(() => {
+                              const dias = diasDesdeCorrida(muestra);
+                              return dias == null
+                                ? ""
+                                : ` hace ${dias.toFixed(1)} ${dias === 1 ? "día" : "días"}`;
+                            })()}
+                            . Se recomienda analizarla antes de{" "}
+                            {DIAS_RECOMENDADOS_ANALISIS} días para una mejor
+                            lectura.
+                          </span>
+                        )}
+                    </button>
+                    {activa && (
+                      <div className="border-t border-emerald-200 px-3.5 py-2">
+                        <Link
+                          href={`/muestras/${muestra.id_muestra}`}
+                          className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+                        >
+                          {muestra.fecha_corrida
+                            ? "Ver/corregir corrida en el detalle de la muestra →"
+                            : "Registrar corrida en el detalle de la muestra →"}
+                        </Link>
+                      </div>
                     )}
-                  </button>
+                  </div>
                 );
               })
             )}

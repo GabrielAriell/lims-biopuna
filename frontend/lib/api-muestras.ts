@@ -61,3 +61,14 @@ export function crearMuestra(datos: NuevaMuestra): Promise<Muestra> {
     body: JSON.stringify(datos),
   });
 }
+
+export function registrarCorrida(
+  idMuestra: number,
+  fechaCorrida: string,
+): Promise<Muestra> {
+  return pedirJson<Muestra>(`${API_URL}/muestras/${idMuestra}/corrida`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fecha_corrida: fechaCorrida }),
+  });
+}

@@ -1,5 +1,5 @@
 """Esquemas de campañas de muestreo y muestras de animales."""
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID
 
@@ -97,6 +97,20 @@ class MuestraIn(BaseModel):
         return limpio
 
 
+class CorridaIn(BaseModel):
+    """Fecha en que se corrió la muestra (obtención de la tira)."""
+
+    fecha_corrida: datetime
+
+    @field_validator("fecha_corrida")
+    @classmethod
+    def no_futura(cls, valor: datetime) -> datetime:
+        aware = valor if valor.tzinfo else valor.replace(tzinfo=timezone.utc)
+        if aware > datetime.now(timezone.utc) + timedelta(minutes=10):
+            raise ValueError("La fecha de corrida no puede ser futura")
+        return valor
+
+
 class MuestraOut(BaseModel):
     """Fila de la vista ``muestra_con_estado`` + datos de su campaña."""
 
@@ -105,7 +119,15 @@ class MuestraOut(BaseModel):
     codigo_animal: str
     especie: Especie
     fecha_hora_extraccion: datetime
+    # Fecha efectiva de la corrida: la registrada en la muestra o, para datos
+    # viejos, la del primer ensayo.
+    fecha_corrida: datetime | None = None
     primera_corrida: datetime | None
+    # Fecha en que se guardó el primer ensayo (densitometría).
+    primera_analisis: datetime | None = None
+    analizada: bool = False
+    # Días desde la corrida hasta el análisis o hasta ahora si sigue pendiente.
+    dias_desde_corrida: float | None = None
     horas_transcurridas: float
     estado_48h: EstadoMuestra
     localidad_puna: str
