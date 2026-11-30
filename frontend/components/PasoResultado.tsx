@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 
+import ModalRegistrarCorrida from "./ModalRegistrarCorrida";
 import { useGuardarEnsayo } from "@/hooks/useGuardarEnsayo";
 import { useSesion } from "@/components/ProveedorSesion";
 import {
@@ -27,6 +28,7 @@ type Props = {
   muestra: Muestra | null;
   muestraFueraDePlazo: boolean;
   onGuardado: (ensayo: EnsayoGuardado) => void;
+  onMuestraActualizada?: (muestra: Muestra) => void;
   onVolver: () => void;
   onDescargar: () => void;
   onElegirMuestra: () => void;
@@ -45,6 +47,7 @@ export default function PasoResultado({
   muestra,
   muestraFueraDePlazo,
   onGuardado,
+  onMuestraActualizada,
   onVolver,
   onDescargar,
   onElegirMuestra,
@@ -52,6 +55,7 @@ export default function PasoResultado({
   const { usuario } = useSesion();
   const { guardar, guardando, error } = useGuardarEnsayo();
   const [errorImagen, setErrorImagen] = useState<string | null>(null);
+  const [modalCorrida, setModalCorrida] = useState(false);
 
   const carril = analisis.carriles[0];
   const { carriles, problemas } = useMemo(
@@ -60,11 +64,13 @@ export default function PasoResultado({
   );
   const proteinas = proteinasTotalesNumero(proteinasTotales);
   const tienePermisoEscritura = puedeEscribir(usuario);
+  const faltaCorrida = Boolean(muestra && !muestra.fecha_corrida);
   const listo =
     carriles.length > 0 &&
     problemas.length === 0 &&
     proteinas !== null &&
-    tienePermisoEscritura;
+    tienePermisoEscritura &&
+    !faltaCorrida;
 
   const diasCorrida = muestra ? diasDesdeCorrida(muestra) : null;
   const analisisAtrasado =
@@ -219,6 +225,25 @@ export default function PasoResultado({
         </p>
       )}
 
+      {faltaCorrida && muestra && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-semibold">Falta registrar la corrida</p>
+          <p className="mt-1">
+            Antes de guardar la densitometría, registrá la fecha y hora en que se
+            corrió la tira. El semáforo de 48 h se mide desde la extracción hasta
+            la corrida, y desde la corrida empieza el plazo recomendado de 15 días
+            para la densitometría.
+          </p>
+          <button
+            type="button"
+            onClick={() => setModalCorrida(true)}
+            className="mt-3 inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            Registrar corrida
+          </button>
+        </div>
+      )}
+
       {!muestra && (
         <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
           <strong>Análisis libre:</strong> podés descargar la planilla, pero no
@@ -291,6 +316,17 @@ export default function PasoResultado({
           )}
         </div>
       </div>
+
+      {muestra && modalCorrida && (
+        <ModalRegistrarCorrida
+          muestra={muestra}
+          onCerrar={() => setModalCorrida(false)}
+          onRegistrada={(actualizada) => {
+            setModalCorrida(false);
+            onMuestraActualizada?.(actualizada);
+          }}
+        />
+      )}
     </div>
   );
 }

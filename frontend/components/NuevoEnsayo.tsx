@@ -260,6 +260,7 @@ export default function NuevoEnsayo({ idMuestraInicial }: Props) {
               muestra={muestra}
               muestraFueraDePlazo={muestraFueraDePlazo}
               onGuardado={alGuardar}
+              onMuestraActualizada={() => void recargar()}
               onVolver={() => setPaso(3)}
               onDescargar={descargar}
               onElegirMuestra={() => setPaso(1)}
