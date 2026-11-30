@@ -632,7 +632,6 @@ function TablaExploracionMuestras({ filas }: { filas: FilaMuestra[] }) {
       <table className="min-w-max w-full text-sm">
         <thead className="sticky top-0 z-10 border-b border-slate-300 bg-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-700 shadow-2xs">
           <tr>
-            <th className="whitespace-nowrap px-3 py-2">ID</th>
             <th className="whitespace-nowrap px-3 py-2">Código/animal</th>
             <th className="whitespace-nowrap px-3 py-2">Especie</th>
             <th className="whitespace-nowrap px-3 py-2">Ubicación/campaña</th>
@@ -648,7 +647,6 @@ function TablaExploracionMuestras({ filas }: { filas: FilaMuestra[] }) {
         <tbody>
           {filas.map((m) => (
             <tr key={m.id_muestra} className="border-t border-gray-100 align-top">
-              <td className="whitespace-nowrap px-3 py-2 text-gray-500">{m.id_muestra}</td>
               <td className="whitespace-nowrap px-3 py-2 font-medium">{m.codigo_animal}</td>
               <td className="whitespace-nowrap px-3 py-2">{m.especie}</td>
               <td className="whitespace-nowrap px-3 py-2">{m.localidad_puna}</td>
@@ -716,11 +714,9 @@ function TablaExploracionResultados({
       <table className="min-w-max w-full text-sm">
         <thead className="sticky top-0 z-10 border-b border-slate-300 bg-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-700 shadow-2xs">
           <tr>
-            <th className="whitespace-nowrap px-3 py-2">Muestra</th>
             <th className="whitespace-nowrap px-3 py-2">Código</th>
             <th className="whitespace-nowrap px-3 py-2">Especie</th>
             <th className="whitespace-nowrap px-3 py-2">Ubicación</th>
-            <th className="whitespace-nowrap px-3 py-2">Ensayo</th>
             <th className="whitespace-nowrap px-3 py-2">Corrida</th>
             <th className="whitespace-nowrap px-3 py-2">Investigador</th>
             <th className="whitespace-nowrap px-3 py-2">PT g/dL</th>
@@ -738,7 +734,6 @@ function TablaExploracionResultados({
               key={`${fila.ensayo.id_ensayo}-${fila.fraccion?.nombre_fraccion ?? "x"}-${idx}`}
               className="border-t border-gray-100"
             >
-              <td className="whitespace-nowrap px-3 py-2 text-gray-500">#{fila.ensayo.id_muestra}</td>
               <td className="whitespace-nowrap px-3 py-2 font-medium">
                 {fila.muestra?.codigo_animal ?? "—"}
               </td>
@@ -746,7 +741,6 @@ function TablaExploracionResultados({
               <td className="whitespace-nowrap px-3 py-2 text-xs">
                 {fila.muestra?.localidad_puna ?? "—"}
               </td>
-              <td className="whitespace-nowrap px-3 py-2">#{fila.ensayo.id_ensayo}</td>
               <td className="whitespace-nowrap px-3 py-2 text-xs">
                 {fechaHora(fila.ensayo.fecha_corrida)}
               </td>

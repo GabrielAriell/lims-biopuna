@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
-import { ArrowRight } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowRight, CalendarCheck2 } from "lucide-react";
 
 import Cargando from "@/components/Cargando";
 import MarcoDashboard from "@/components/MarcoDashboard";
+import ModalRegistrarCorrida from "@/components/ModalRegistrarCorrida";
 import { Button } from "@/components/ui/button";
 import { construirAlertasCriticas, LIMITE_HORAS } from "@/lib/alertas";
 import {
@@ -14,7 +15,7 @@ import {
   tiraPendienteDeAnalisis,
 } from "@/lib/plazos";
 import { useMuestras } from "@/hooks/useMuestras";
-import type { EstadoMuestra } from "@/lib/tipos-muestras";
+import type { EstadoMuestra, Muestra } from "@/lib/tipos-muestras";
 
 type EstadoPrioridad = EstadoMuestra | "fuera_de_termino";
 
@@ -28,6 +29,7 @@ const ESTADOS: { clave: EstadoPrioridad; titulo: string; detalle: string; clase:
 
 export default function PrioridadesCliente() {
   const { muestras, cargando, actualizando, error, recargar } = useMuestras();
+  const [corridaDe, setCorridaDe] = useState<Muestra | null>(null);
 
   const resumen = useMemo(() => {
     const cuenta: Record<EstadoPrioridad, number> = {
@@ -162,13 +164,11 @@ export default function PrioridadesCliente() {
                         </p>
                       </div>
                       <Button
-                        asChild
+                        onClick={() => setCorridaDe(m)}
                         className="h-10 shrink-0 bg-emerald-600 px-4 text-sm font-semibold hover:bg-emerald-700"
                       >
-                        <Link href={`/ensayos/nuevo?muestra=${m.id_muestra}`}>
-                          Analizar
-                          <ArrowRight />
-                        </Link>
+                        Registrar corrida
+                        <CalendarCheck2 />
                       </Button>
                     </li>
                   );
@@ -224,13 +224,11 @@ export default function PrioridadesCliente() {
                       </p>
                     </div>
                     <Button
-                      asChild
+                      onClick={() => setCorridaDe(m)}
                       className="h-10 shrink-0 bg-emerald-600 px-4 text-sm font-semibold hover:bg-emerald-700"
                     >
-                      <Link href={`/ensayos/nuevo?muestra=${m.id_muestra}`}>
-                        Analizar
-                        <ArrowRight />
-                      </Link>
+                      Registrar corrida
+                      <CalendarCheck2 />
                     </Button>
                   </li>
                 ))}
@@ -285,13 +283,11 @@ export default function PrioridadesCliente() {
                       </p>
                     </div>
                     <Button
-                      asChild
+                      onClick={() => setCorridaDe(m)}
                       className="h-10 shrink-0 bg-emerald-600 px-4 text-sm font-semibold hover:bg-emerald-700"
                     >
-                      <Link href={`/ensayos/nuevo?muestra=${m.id_muestra}`}>
-                        Analizar
-                        <ArrowRight />
-                      </Link>
+                      Registrar corrida
+                      <CalendarCheck2 />
                     </Button>
                   </li>
                 ))}
@@ -384,6 +380,17 @@ export default function PrioridadesCliente() {
           )}
         </section>
       </div>
+
+      {corridaDe && (
+        <ModalRegistrarCorrida
+          muestra={corridaDe}
+          onCerrar={() => setCorridaDe(null)}
+          onRegistrada={() => {
+            setCorridaDe(null);
+            void recargar();
+          }}
+        />
+      )}
     </MarcoDashboard>
   );
 }

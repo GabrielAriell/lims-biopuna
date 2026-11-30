@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   Activity,
   FlaskConical,
@@ -10,10 +10,12 @@ import {
   CheckCircle2,
   XCircle,
   AlertTriangle,
+  CalendarCheck2,
   type LucideIcon,
 } from "lucide-react";
 
 import MarcoDashboard from "@/components/MarcoDashboard";
+import ModalRegistrarCorrida from "@/components/ModalRegistrarCorrida";
 import { useSesion } from "@/components/ProveedorSesion";
 import {
   construirAlertasCriticas,
@@ -28,6 +30,7 @@ import {
   tiraPendienteDeAnalisis,
 } from "@/lib/plazos";
 import { useMuestras } from "@/hooks/useMuestras";
+import type { Muestra } from "@/lib/tipos-muestras";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -96,8 +99,9 @@ function Contador({
 }
 
 export default function InicioCliente() {
-  const { muestras } = useMuestras();
+  const { muestras, recargar } = useMuestras();
   const { usuario } = useSesion();
+  const [corridaDe, setCorridaDe] = useState<Muestra | null>(null);
 
   const criticas = useMemo(() => construirAlertasCriticas(muestras), [muestras]);
   const pendientes = useMemo(() => construirAlertas(muestras), [muestras]);
@@ -132,7 +136,7 @@ export default function InicioCliente() {
 
   return (
     <MarcoDashboard activa="inicio" titulo="Inicio">
-      <div className="mx-auto my-auto w-full max-w-6xl space-y-6">
+      <div className="my-auto w-full space-y-6">
         {/* Saludo y tareas principales */}
         <section className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-white to-emerald-50/70 p-5 shadow-xs sm:p-7">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
@@ -268,8 +272,8 @@ export default function InicioCliente() {
                 <Contador
                   etiqueta="Tiras obtenidas"
                   valor={conteos.procesada}
-                  clase="border-slate-200 bg-slate-50 text-slate-600"
-                  icono={<CheckCircle2 className="h-4 w-4 shrink-0 text-slate-400" />}
+                  clase="border-slate-300 bg-slate-100 text-slate-700"
+                  icono={<CheckCircle2 className="h-4 w-4 shrink-0 text-slate-500" />}
                 />
                 <Contador
                   etiqueta="Pendientes de análisis"
@@ -339,13 +343,11 @@ export default function InicioCliente() {
                           </p>
                         </div>
                         <Button
-                          asChild
+                          onClick={() => setCorridaDe(m)}
                           className="h-10 shrink-0 bg-emerald-600 px-4 text-sm font-semibold hover:bg-emerald-700"
                         >
-                          <Link href={`/ensayos/nuevo?muestra=${m.id_muestra}`}>
-                            Analizar
-                            <ArrowRight />
-                          </Link>
+                          Registrar corrida
+                          <CalendarCheck2 />
                         </Button>
                       </li>
                     );
@@ -432,6 +434,17 @@ export default function InicioCliente() {
           </Card>
         </div>
       </div>
+
+      {corridaDe && (
+        <ModalRegistrarCorrida
+          muestra={corridaDe}
+          onCerrar={() => setCorridaDe(null)}
+          onRegistrada={() => {
+            setCorridaDe(null);
+            void recargar();
+          }}
+        />
+      )}
     </MarcoDashboard>
   );
 }

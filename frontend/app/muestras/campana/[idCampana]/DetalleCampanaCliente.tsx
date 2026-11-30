@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
-import { ArrowLeft, MapPin } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Eye, MapPin } from "lucide-react";
 
 import Cargando from "@/components/Cargando";
 import MarcoDashboard from "@/components/MarcoDashboard";
 import FormularioMuestra from "@/components/FormularioMuestra";
 import Semaforo from "@/components/Semaforo";
+import { Button } from "@/components/ui/button";
 import { useMuestras } from "@/hooks/useMuestras";
+import { listarEnsayos } from "@/lib/api-ensayos";
+import type { EnsayoGuardado } from "@/lib/tipos-ensayos";
 import type { Especie, Muestra } from "@/lib/tipos-muestras";
 
 const PLURALES: Record<Especie, string> = {
@@ -18,12 +21,30 @@ const PLURALES: Record<Especie, string> = {
   Caballo: "caballos",
 };
 
+type FilaMuestra = Muestra & {
+  ensayos: EnsayoGuardado[];
+  investigadores: string[];
+  ultimaCorrida: string | null;
+};
+
+function investigadorEnsayo(e: EnsayoGuardado): string {
+  return e.investigador_nombre || e.id_investigador;
+}
+
+function num(n: number | undefined, dec = 2): string {
+  if (n == null || Number.isNaN(n)) return "—";
+  return n.toLocaleString("es-AR", {
+    minimumFractionDigits: dec,
+    maximumFractionDigits: dec,
+  });
+}
+
 function formatearFecha(iso: string): string {
   const [anio, mes, dia] = iso.slice(0, 10).split("-");
   return `${dia}/${mes}/${anio}`;
 }
 
-function formatearExtraccion(iso: string): string {
+function formatearFechaHora(iso: string): string {
   const fecha = new Date(iso);
   if (Number.isNaN(fecha.getTime())) return "";
   return new Intl.DateTimeFormat("es-AR", {
@@ -54,6 +75,21 @@ export default function DetalleCampanaCliente({
   idCampana: number;
 }) {
   const { campanas, muestras, cargando, error, recargar } = useMuestras();
+  const [ensayos, setEnsayos] = useState<EnsayoGuardado[]>([]);
+
+  useEffect(() => {
+    let vivo = true;
+    listarEnsayos()
+      .then((lista) => {
+        if (vivo) setEnsayos(lista);
+      })
+      .catch(() => {
+        // Sin ensayos la tabla igual funciona: muestra 0 y "—".
+      });
+    return () => {
+      vivo = false;
+    };
+  }, []);
 
   const campana = useMemo(
     () => campanas.find((c) => c.id_campana === idCampana),
@@ -68,6 +104,29 @@ export default function DetalleCampanaCliente({
     );
     return lista;
   }, [muestras, idCampana]);
+
+  const filasMuestra = useMemo<FilaMuestra[]>(() => {
+    const ensayosPorMuestra = new Map<number, EnsayoGuardado[]>();
+    for (const e of ensayos) {
+      const lista = ensayosPorMuestra.get(e.id_muestra) ?? [];
+      lista.push(e);
+      ensayosPorMuestra.set(e.id_muestra, lista);
+    }
+    return susMuestras.map((m) => {
+      const es = ensayosPorMuestra.get(m.id_muestra) ?? [];
+      const investigadores = Array.from(
+        new Set(es.map(investigadorEnsayo)),
+      ).sort((a, b) => a.localeCompare(b, "es"));
+      const ultimaCorrida =
+        es.length > 0
+          ? es
+              .map((e) => e.fecha_corrida)
+              .sort()
+              .at(-1) ?? null
+          : null;
+      return { ...m, ensayos: es, investigadores, ultimaCorrida };
+    });
+  }, [susMuestras, ensayos]);
 
   return (
     <MarcoDashboard
@@ -149,101 +208,93 @@ export default function DetalleCampanaCliente({
                 )}
               </div>
 
-              {susMuestras.length === 0 ? (
+              {filasMuestra.length === 0 ? (
                 <p className="mt-4 rounded-xl border border-dashed border-slate-300 p-5 text-center text-sm text-slate-500">
                   Todavía no hay animales. Usá el formulario de arriba para
                   cargar el primero.
                 </p>
               ) : (
-                <>
-                  {/* Tabla en pantallas medianas+ (muestra ~6 filas, luego scroll) */}
-                  <div className="mt-4 hidden max-h-[21rem] overflow-auto sm:block">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500 [&>th]:sticky [&>th]:top-0 [&>th]:border-b [&>th]:border-slate-200 [&>th]:bg-white">
-                          <th className="pb-2 pr-4">Animal</th>
-                          <th className="pb-2 pr-4">Especie</th>
-                          <th className="pb-2 pr-4">Extracción</th>
-                          <th className="pb-2 pr-4">Horas</th>
-                          <th className="pb-2 pr-4">Estado</th>
-                          <th className="pb-2" />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {susMuestras.map((m) => (
-                          <tr
-                            key={m.id_muestra}
-                            className="border-b border-slate-100 last:border-0"
-                          >
-                            <td className="py-3 pr-4 font-semibold text-slate-900">
-                              {m.codigo_animal}
-                            </td>
-                            <td className="py-3 pr-4 text-slate-600">
-                              {m.especie}
-                            </td>
-                            <td className="py-3 pr-4 text-slate-600">
-                              {formatearExtraccion(m.fecha_hora_extraccion)}
-                            </td>
-                            <td className="py-3 pr-4 text-slate-600">
-                              {m.horas_transcurridas.toFixed(1)} h
-                            </td>
-                            <td className="py-3 pr-4">
-                              <Semaforo
-                                estado={m.estado_48h}
-                                horas={m.horas_transcurridas}
-                                analizada={m.analizada}
-                              />
-                            </td>
-                            <td className="py-3 text-right">
-                              <Link
-                                href={`/muestras/${m.id_muestra}`}
-                                className="text-xs font-semibold text-emerald-700 hover:text-emerald-800"
-                              >
-                                Ver detalle →
-                              </Link>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Tarjetas compactas en celular (~4 visibles, luego scroll) */}
-                  <ul className="mt-4 max-h-[26rem] space-y-2.5 overflow-y-auto pr-1 sm:hidden">
-                    {susMuestras.map((m) => (
-                      <li
-                        key={m.id_muestra}
-                        className="rounded-xl border border-slate-200 bg-white p-3.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="min-w-0 text-[15px] font-semibold text-slate-900">
-                            {m.codigo_animal}
-                            <span className="font-normal text-slate-600">
-                              {" "}
-                              · {m.especie}
-                            </span>
-                          </p>
-                          <Semaforo
-                            estado={m.estado_48h}
-                            horas={m.horas_transcurridas}
-                            analizada={m.analizada}
-                          />
-                        </div>
-                        <p className="mt-0.5 text-sm text-slate-500">
-                          Extraída{" "}
-                          {formatearExtraccion(m.fecha_hora_extraccion)} ·{" "}
-                          {m.horas_transcurridas.toFixed(1)} h
-                        </p>
-                        <Link
-                          href={`/muestras/${m.id_muestra}`}
-                          className="mt-2 inline-block text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+                <div className="mt-4 max-h-[21rem] w-full overflow-auto rounded-lg border border-gray-200 bg-white">
+                  <table className="w-full min-w-max text-sm">
+                    <thead className="sticky top-0 z-10 border-b border-slate-300 bg-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-700 shadow-2xs">
+                      <tr>
+                        <th className="whitespace-nowrap px-3 py-2">
+                          Código/animal
+                        </th>
+                        <th className="whitespace-nowrap px-3 py-2">Especie</th>
+                        <th className="whitespace-nowrap px-3 py-2">
+                          Extracción
+                        </th>
+                        <th className="whitespace-nowrap px-3 py-2">Horas</th>
+                        <th className="whitespace-nowrap px-3 py-2">Estado</th>
+                        <th className="whitespace-nowrap px-3 py-2">Ensayos</th>
+                        <th className="whitespace-nowrap px-3 py-2">
+                          Investigador(es)
+                        </th>
+                        <th className="whitespace-nowrap px-3 py-2">
+                          Última corrida
+                        </th>
+                        <th className="whitespace-nowrap px-3 py-2">Detalle</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filasMuestra.map((m) => (
+                        <tr
+                          key={m.id_muestra}
+                          className="border-t border-gray-100 align-top"
                         >
-                          Ver detalle →
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </>
+                          <td className="whitespace-nowrap px-3 py-2 font-medium">
+                            {m.codigo_animal}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            {m.especie}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            {formatearFechaHora(m.fecha_hora_extraccion)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            {num(m.horas_transcurridas, 1)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            <Semaforo
+                              estado={m.estado_48h}
+                              horas={m.horas_transcurridas}
+                              analizada={m.analizada}
+                            />
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            {m.ensayos.length}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-xs">
+                            {m.investigadores.length
+                              ? m.investigadores.join(", ")
+                              : "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-xs">
+                            {m.fecha_corrida
+                              ? formatearFechaHora(m.fecha_corrida)
+                              : m.ultimaCorrida
+                                ? formatearFechaHora(m.ultimaCorrida)
+                                : "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            <Button
+                              asChild
+                              variant="outline"
+                              size="xs"
+                              className="border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 hover:text-emerald-800"
+                            >
+                              <Link href={`/muestras/${m.id_muestra}`}>
+                                <Eye aria-hidden="true" />
+                                Ver
+                              </Link>
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </section>
           </>

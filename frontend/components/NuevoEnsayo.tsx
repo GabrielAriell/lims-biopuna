@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import ExitoGuardado from "./ExitoGuardado";
@@ -44,6 +45,9 @@ export default function NuevoEnsayo({ idMuestraInicial }: Props) {
     [muestras, idMuestra],
   );
 
+  // Sin corrida registrada no hay tira: no se puede guardar un ensayo.
+  const muestraSinCorrida = Boolean(muestra && !muestra.fecha_corrida);
+
   const muestraFueraDePlazo = Boolean(
     muestra &&
       ((muestra.estado_48h !== "procesada" &&
@@ -71,6 +75,7 @@ export default function NuevoEnsayo({ idMuestraInicial }: Props) {
   useEffect(() => () => tRef.current.reiniciar(), []);
 
   function elegir(elegida: Muestra | null) {
+    if (elegida && !elegida.fecha_corrida) return;
     setIdMuestra(elegida ? elegida.id_muestra : null);
     setUltimoGuardado(null);
   }
@@ -127,11 +132,24 @@ export default function NuevoEnsayo({ idMuestraInicial }: Props) {
             No se encontró la muestra #{idMuestra}. Elegí otra de la lista.
           </p>
         )}
+        {muestraSinCorrida && muestra && (
+          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            {muestra.codigo_animal} todavía no tiene la corrida registrada.
+            Registrá la corrida desde su detalle o elegí otra muestra.{" "}
+            <Link
+              href={`/muestras/${muestra.id_muestra}`}
+              className="font-semibold underline"
+            >
+              Ir al detalle →
+            </Link>
+          </p>
+        )}
         <div className="mt-5 flex flex-col gap-2.5 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={() => setPaso(2)}
-            className="w-full rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 sm:w-auto"
+            disabled={muestraSinCorrida}
+            className="w-full rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             Siguiente →
           </button>

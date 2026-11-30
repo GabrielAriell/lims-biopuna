@@ -208,13 +208,15 @@ export default function DetalleMuestraCliente({
                 </p>
               </div>
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-                <Link
-                  href={`/ensayos/nuevo?muestra=${muestra.id_muestra}`}
-                  className={BOTON_PRIMARIO}
-                >
-                  <Plus className="h-4 w-4" />
-                  Nuevo ensayo
-                </Link>
+                {muestra.fecha_corrida && (
+                  <Link
+                    href={`/ensayos/nuevo?muestra=${muestra.id_muestra}`}
+                    className={BOTON_PRIMARIO}
+                  >
+                    <Plus className="h-4 w-4" />
+                    Nuevo ensayo
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={() => void exportar("xlsx")}
@@ -275,9 +277,6 @@ export default function DetalleMuestraCliente({
                     ? fechaHora(muestra.primera_analisis)
                     : "Guardado"
                   : "Pendiente"}
-              </Campo>
-              <Campo etiqueta="ID muestra / campaña">
-                #{muestra.id_muestra} / #{muestra.id_campana}
               </Campo>
             </dl>
 

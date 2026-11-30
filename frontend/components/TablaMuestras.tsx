@@ -66,16 +66,21 @@ export default function TablaMuestras({ muestras }: { muestras: Muestra[] }) {
                   >
                     Ver detalle
                   </Link>
-                  <Link
-                    href={`/ensayos/nuevo?muestra=${muestra.id_muestra}`}
-                    className="rounded border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
-                  >
-                    {muestra.estado_48h === "procesada"
-                      ? muestra.analizada
-                        ? "Nuevo ensayo"
-                        : "Analizar tira"
-                      : "Analizar"}
-                  </Link>
+                  {muestra.fecha_corrida ? (
+                    <Link
+                      href={`/ensayos/nuevo?muestra=${muestra.id_muestra}`}
+                      className="rounded border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                    >
+                      {muestra.analizada ? "Nuevo ensayo" : "Analizar tira"}
+                    </Link>
+                  ) : (
+                    <Link
+                      href={`/muestras/${muestra.id_muestra}`}
+                      className="rounded border border-amber-300 px-2.5 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50"
+                    >
+                      Registrar corrida
+                    </Link>
+                  )}
                 </div>
               </td>
             </tr>
