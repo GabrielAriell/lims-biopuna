@@ -188,7 +188,11 @@ export default function DetalleCampanaCliente({
                               {m.horas_transcurridas.toFixed(1)} h
                             </td>
                             <td className="py-3 pr-4">
-                              <Semaforo estado={m.estado_48h} />
+                              <Semaforo
+                                estado={m.estado_48h}
+                                horas={m.horas_transcurridas}
+                                analizada={m.analizada}
+                              />
                             </td>
                             <td className="py-3 text-right">
                               <Link
@@ -219,7 +223,11 @@ export default function DetalleCampanaCliente({
                               · {m.especie}
                             </span>
                           </p>
-                          <Semaforo estado={m.estado_48h} />
+                          <Semaforo
+                            estado={m.estado_48h}
+                            horas={m.horas_transcurridas}
+                            analizada={m.analizada}
+                          />
                         </div>
                         <p className="mt-0.5 text-sm text-slate-500">
                           Extraída{" "}

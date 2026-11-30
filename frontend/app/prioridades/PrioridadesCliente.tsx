@@ -8,6 +8,11 @@ import Cargando from "@/components/Cargando";
 import MarcoDashboard from "@/components/MarcoDashboard";
 import { Button } from "@/components/ui/button";
 import { construirAlertasCriticas, LIMITE_HORAS } from "@/lib/alertas";
+import {
+  DIAS_RECOMENDADOS_ANALISIS,
+  diasDesdeCorrida,
+  tiraPendienteDeAnalisis,
+} from "@/lib/plazos";
 import { useMuestras } from "@/hooks/useMuestras";
 import type { EstadoMuestra } from "@/lib/tipos-muestras";
 
@@ -18,7 +23,7 @@ const ESTADOS: { clave: EstadoPrioridad; titulo: string; detalle: string; clase:
   { clave: "amarillo", titulo: "Atención", detalle: "entre 24 y 40 h", clase: "border-yellow-300 bg-yellow-50 text-yellow-900" },
   { clave: "rojo", titulo: "Urgente", detalle: "entre 40 y 48 h", clase: "border-red-300 bg-red-50 text-red-900" },
   { clave: "fuera_de_termino", titulo: "Fuera de término", detalle: "más de 48 h", clase: "border-purple-300 bg-purple-50 text-purple-800" },
-  { clave: "procesada", titulo: "Completadas", detalle: "ya analizadas", clase: "border-gray-300 bg-gray-100 text-gray-800" },
+  { clave: "procesada", titulo: "Tiras obtenidas", detalle: "corrida registrada", clase: "border-gray-300 bg-gray-100 text-gray-800" },
 ];
 
 export default function PrioridadesCliente() {
@@ -41,6 +46,17 @@ export default function PrioridadesCliente() {
     }
     return cuenta;
   }, [muestras]);
+
+  const tirasPendientes = useMemo(
+    () =>
+      muestras
+        .filter(tiraPendienteDeAnalisis)
+        .sort(
+          (a, b) =>
+            (diasDesdeCorrida(b) ?? 0) - (diasDesdeCorrida(a) ?? 0),
+        ),
+    [muestras],
+  );
 
   const criticas = useMemo(() => construirAlertasCriticas(muestras), [muestras]);
 
@@ -279,6 +295,90 @@ export default function PrioridadesCliente() {
                     </Button>
                   </li>
                 ))}
+              </ul>
+            </>
+          )}
+        </section>
+
+        <section
+          aria-label="Tiras pendientes de análisis"
+          className="rounded-xl border border-sky-300 bg-sky-50 p-5 shadow-sm"
+        >
+          <h2 className="text-lg font-semibold text-sky-900">
+            Tiras obtenidas, pendientes de análisis
+          </h2>
+          <p className="mt-1 text-sm text-sky-800">
+            La corrida ya se registró y la tira está disponible. Se recomienda
+            hacer la densitometría antes de {DIAS_RECOMENDADOS_ANALISIS} días
+            para una mejor lectura.
+          </p>
+
+          {cargando ? (
+            <Cargando texto="Cargando tiras pendientes..." />
+          ) : tirasPendientes.length === 0 ? (
+            <p className="mt-3 rounded-md border border-sky-200 bg-white px-3 py-2 text-sm text-gray-700">
+              No hay tiras pendientes de análisis.
+            </p>
+          ) : (
+            <>
+              <p className="mt-3 text-sm font-medium text-sky-900">
+                {tirasPendientes.length}{" "}
+                {tirasPendientes.length === 1
+                  ? "tira pendiente"
+                  : "tiras pendientes"}
+              </p>
+              <ul className="mt-2 max-h-[21.25rem] space-y-3 overflow-y-auto pr-1">
+                {tirasPendientes.map((m) => {
+                  const dias = diasDesdeCorrida(m);
+                  const atrasada =
+                    dias != null && dias > DIAS_RECOMENDADOS_ANALISIS;
+                  const restantes =
+                    dias == null ? null : DIAS_RECOMENDADOS_ANALISIS - dias;
+                  return (
+                    <li
+                      key={m.id_muestra}
+                      className="flex flex-col gap-3 rounded-xl border border-sky-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-base font-semibold text-slate-900">
+                          {m.codigo_animal}
+                          <span className="font-normal text-slate-600">
+                            {" "}
+                            · {m.especie}
+                          </span>
+                        </p>
+                        <p className="truncate text-sm text-slate-500">
+                          {m.localidad_puna || "Puna jujeña"}
+                        </p>
+                        <p
+                          className={`mt-1.5 flex items-center gap-2 text-sm font-medium ${
+                            atrasada ? "text-red-700" : "text-sky-700"
+                          }`}
+                        >
+                          <span
+                            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                              atrasada ? "bg-red-500" : "bg-sky-500"
+                            }`}
+                          />
+                          {dias == null
+                            ? "Tira obtenida, pendiente de análisis."
+                            : atrasada
+                              ? `Pasaron ${dias.toFixed(1)} días desde la corrida. Se recomienda analizar cuanto antes.`
+                              : `Hace ${dias.toFixed(1)} días desde la corrida. Quedan ${restantes?.toFixed(1)} días del plazo recomendado.`}
+                        </p>
+                      </div>
+                      <Button
+                        asChild
+                        className="h-10 shrink-0 bg-emerald-600 px-4 text-sm font-semibold hover:bg-emerald-700"
+                      >
+                        <Link href={`/ensayos/nuevo?muestra=${m.id_muestra}`}>
+                          Analizar
+                          <ArrowRight />
+                        </Link>
+                      </Button>
+                    </li>
+                  );
+                })}
               </ul>
             </>
           )}

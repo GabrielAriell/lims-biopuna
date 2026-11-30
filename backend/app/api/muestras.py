@@ -4,6 +4,7 @@ El semáforo de 48 horas no se guarda: lo calcula la vista
 ``muestra_con_estado`` cada vez que se consulta.
 """
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -12,6 +13,7 @@ from app.api.deps import UsuarioActual, exigir_escritura, usuario_actual
 from app.schemas.muestras import (
     CampanaIn,
     CampanaOut,
+    CorridaIn,
     EstadoMuestra,
     MuestraIn,
     MuestraOut,
@@ -44,6 +46,22 @@ def _error_muestra(error: supabase_rest.SupabaseError) -> HTTPException:
     if error.codigo == "23503":
         return HTTPException(422, "La campaña o referencia elegida no existe")
     return _http_error(error)
+
+
+def _a_datetime_aware(valor: Any) -> datetime | None:
+    """Convierte un valor ISO de Supabase a datetime con zona horaria."""
+    if valor is None:
+        return None
+    if isinstance(valor, datetime):
+        fecha = valor
+    else:
+        try:
+            fecha = datetime.fromisoformat(str(valor).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if fecha.tzinfo is None:
+        return fecha.replace(tzinfo=timezone.utc)
+    return fecha
 
 
 def _columnas_campana() -> str:
@@ -150,7 +168,11 @@ def _muestra_out(fila: dict[str, Any], campanas: dict[int, CampanaOut]) -> Muest
         codigo_animal=fila["codigo_animal"],
         especie=fila["especie"],
         fecha_hora_extraccion=fila["fecha_hora_extraccion"],
+        fecha_corrida=fila.get("fecha_corrida"),
         primera_corrida=fila.get("primera_corrida"),
+        primera_analisis=fila.get("primera_analisis"),
+        analizada=bool(fila.get("analizada") or False),
+        dias_desde_corrida=fila.get("dias_desde_corrida"),
         horas_transcurridas=fila["horas_transcurridas"],
         estado_48h=fila["estado_48h"],
         localidad_puna=campana.localidad_puna if campana else "Sin campaña",
@@ -314,3 +336,69 @@ def crear_muestra(
         raise _http_error(error) from error
 
     return _muestra_out(vistas[0] if vistas else creadas[0], campanas)
+
+
+@router.post("/muestras/{id_muestra}/corrida", response_model=MuestraOut)
+def registrar_corrida(
+    id_muestra: int,
+    datos: CorridaIn,
+    usuario: Annotated[UsuarioActual, Depends(exigir_escritura)],
+):
+    """Registra la fecha en que se corrió la muestra (obtención de la tira).
+
+    A partir de esta fecha se detiene el semáforo de 48 h y empieza el plazo
+    recomendado de 15 días para hacer la densitometría.
+    """
+    columnas = supabase_rest.columnas("muestra_animal")
+    if columnas and "fecha_corrida" not in columnas:
+        raise HTTPException(
+            503,
+            "Falta aplicar la migración 013_registrar_corrida.sql en Supabase",
+        )
+
+    try:
+        filas = supabase_rest.seleccionar(
+            "muestra_animal",
+            columnas="id_muestra,fecha_hora_extraccion",
+            filtros=[("id_muestra", f"eq.{id_muestra}")],
+            limite=1,
+        )
+        if not filas:
+            raise HTTPException(404, "La muestra no existe")
+
+        extraccion = _a_datetime_aware(filas[0].get("fecha_hora_extraccion"))
+        fecha = _a_datetime_aware(datos.fecha_corrida)
+        if extraccion is None or fecha is None:
+            raise HTTPException(422, "La fecha de corrida no es válida")
+        if fecha < extraccion:
+            raise HTTPException(
+                422,
+                "La fecha de corrida no puede ser anterior a la extracción",
+            )
+        if fecha > datetime.now(timezone.utc) + timedelta(minutes=10):
+            raise HTTPException(422, "La fecha de corrida no puede ser futura")
+
+        cambios: dict[str, Any] = {"fecha_corrida": fecha.isoformat()}
+        if "corrida_registrada_por" in columnas:
+            cambios["corrida_registrada_por"] = usuario.id
+        if "corrida_registrada_en" in columnas:
+            cambios["corrida_registrada_en"] = datetime.now(timezone.utc).isoformat()
+
+        supabase_rest.actualizar(
+            "muestra_animal",
+            cambios,
+            [("id_muestra", f"eq.{id_muestra}")],
+        )
+        vistas = supabase_rest.seleccionar(
+            "muestra_con_estado",
+            filtros=[("id_muestra", f"eq.{id_muestra}")],
+            limite=1,
+        )
+        if not vistas:
+            raise HTTPException(502, "No se pudo leer la muestra actualizada")
+        campanas = _mapa_campanas()
+        return _muestra_out(vistas[0], campanas)
+    except HTTPException:
+        raise
+    except (supabase_rest.SupabaseNoConfigurado, supabase_rest.SupabaseError) as error:
+        raise _http_error(error) from error

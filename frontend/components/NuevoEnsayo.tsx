@@ -46,8 +46,10 @@ export default function NuevoEnsayo({ idMuestraInicial }: Props) {
 
   const muestraFueraDePlazo = Boolean(
     muestra &&
-      muestra.estado_48h !== "procesada" &&
-      muestra.horas_transcurridas > 48,
+      ((muestra.estado_48h !== "procesada" &&
+        muestra.horas_transcurridas > 48) ||
+        (muestra.estado_48h === "procesada" &&
+          muestra.horas_transcurridas > 48)),
   );
 
   // Solo valen los ajustes del análisis actual; al analizar otra tira se ignoran.
@@ -258,6 +260,7 @@ export default function NuevoEnsayo({ idMuestraInicial }: Props) {
               muestra={muestra}
               muestraFueraDePlazo={muestraFueraDePlazo}
               onGuardado={alGuardar}
+              onMuestraActualizada={() => void recargar()}
               onVolver={() => setPaso(3)}
               onDescargar={descargar}
               onElegirMuestra={() => setPaso(1)}

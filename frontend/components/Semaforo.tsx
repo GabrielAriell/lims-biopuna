@@ -1,9 +1,8 @@
 import type { EstadoMuestra } from "@/lib/tipos-muestras";
 
-const ESTILOS: Record<
-  EstadoMuestra,
-  { etiqueta: string; clase: string; punto: string }
-> = {
+type Estilo = { etiqueta: string; clase: string; punto: string };
+
+const ESTILOS: Record<EstadoMuestra, Estilo> = {
   verde: {
     etiqueta: "En plazo",
     clase: "border-green-300 bg-green-50 text-green-800",
@@ -26,8 +25,47 @@ const ESTILOS: Record<
   },
 };
 
-export default function Semaforo({ estado }: { estado: EstadoMuestra }) {
-  const estilo = ESTILOS[estado] ?? ESTILOS.rojo;
+const TIRA_OBTENIDA: Estilo = {
+  etiqueta: "Tira obtenida",
+  clase: "border-sky-300 bg-sky-50 text-sky-800",
+  punto: "bg-sky-500",
+};
+
+const ANALIZADA: Estilo = {
+  etiqueta: "Analizada",
+  clase: "border-gray-300 bg-gray-100 text-gray-700",
+  punto: "bg-gray-400",
+};
+
+const PROCESADA_TARDE: Estilo = {
+  etiqueta: "Corrida fuera de plazo",
+  clase: "border-red-300 bg-red-50 text-red-800",
+  punto: "bg-red-500",
+};
+
+type Props = {
+  estado: EstadoMuestra;
+  /** Horas desde la extracción hasta la corrida (solo si ya se procesó). */
+  horas?: number | null;
+  /** true si ya tiene al menos un ensayo guardado. */
+  analizada?: boolean;
+};
+
+export default function Semaforo({ estado, horas, analizada }: Props) {
+  let estilo = ESTILOS[estado] ?? ESTILOS.rojo;
+
+  if (estado === "procesada") {
+    if (horas != null && horas > 48) {
+      // La muestra se corrió después del plazo de 48 h.
+      estilo = PROCESADA_TARDE;
+    } else if (analizada === false) {
+      // La tira ya está obtenida pero todavía no se hizo la densitometría.
+      estilo = TIRA_OBTENIDA;
+    } else if (analizada === true) {
+      estilo = ANALIZADA;
+    }
+  }
+
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${estilo.clase}`}

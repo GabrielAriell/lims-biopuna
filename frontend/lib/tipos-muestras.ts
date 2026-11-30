@@ -37,7 +37,14 @@ export type Muestra = {
   codigo_animal: string;
   especie: Especie;
   fecha_hora_extraccion: string; // ISO con zona horaria
+  // Fecha efectiva de la corrida (obtención de la tira).
+  fecha_corrida: string | null;
   primera_corrida: string | null;
+  // Fecha en que se guardó el primer ensayo (densitometría).
+  primera_analisis: string | null;
+  analizada: boolean;
+  // Días desde la corrida hasta el análisis o hasta ahora si sigue pendiente.
+  dias_desde_corrida: number | null;
   horas_transcurridas: number;
   estado_48h: EstadoMuestra;
   localidad_puna: string;

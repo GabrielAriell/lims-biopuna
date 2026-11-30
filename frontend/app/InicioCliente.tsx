@@ -22,6 +22,11 @@ import {
   LIMITE_HORAS,
   type NivelAlerta,
 } from "@/lib/alertas";
+import {
+  DIAS_RECOMENDADOS_ANALISIS,
+  diasDesdeCorrida,
+  tiraPendienteDeAnalisis,
+} from "@/lib/plazos";
 import { useMuestras } from "@/hooks/useMuestras";
 import { Button } from "@/components/ui/button";
 import {
@@ -96,6 +101,13 @@ export default function InicioCliente() {
 
   const criticas = useMemo(() => construirAlertasCriticas(muestras), [muestras]);
   const pendientes = useMemo(() => construirAlertas(muestras), [muestras]);
+  const tirasPendientes = useMemo(
+    () =>
+      muestras
+        .filter(tiraPendienteDeAnalisis)
+        .sort((a, b) => (diasDesdeCorrida(b) ?? 0) - (diasDesdeCorrida(a) ?? 0)),
+    [muestras],
+  );
 
   // Conteos por estado del semáforo biológico
   const conteos = useMemo(() => {
@@ -254,10 +266,18 @@ export default function InicioCliente() {
                   icono={<XCircle className="h-4 w-4 shrink-0 text-purple-500" />}
                 />
                 <Contador
-                  etiqueta="Completadas"
+                  etiqueta="Tiras obtenidas"
                   valor={conteos.procesada}
                   clase="border-slate-200 bg-slate-50 text-slate-600"
                   icono={<CheckCircle2 className="h-4 w-4 shrink-0 text-slate-400" />}
+                />
+                <Contador
+                  etiqueta="Pendientes de análisis"
+                  valor={tirasPendientes.length}
+                  clase="border-sky-100 bg-sky-50 text-sky-800"
+                  icono={
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-sky-500" />
+                  }
                 />
               </ul>
             </CardContent>
@@ -340,6 +360,61 @@ export default function InicioCliente() {
                   <p className="text-sm text-slate-600">
                     Todas fueron analizadas o todavía tienen tiempo.
                   </p>
+                </div>
+              )}
+
+              {tirasPendientes.length > 0 && (
+                <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-4">
+                  <p className="text-sm font-semibold text-sky-900">
+                    {tirasPendientes.length}{" "}
+                    {tirasPendientes.length === 1
+                      ? "tira obtenida pendiente de análisis"
+                      : "tiras obtenidas pendientes de análisis"}
+                  </p>
+                  <p className="mt-1 text-sm text-sky-800">
+                    Se recomienda hacer la densitometría antes de{" "}
+                    {DIAS_RECOMENDADOS_ANALISIS} días para una mejor lectura.
+                  </p>
+                  <ul className="mt-3 space-y-2">
+                    {tirasPendientes.slice(0, 3).map((m) => {
+                      const dias = diasDesdeCorrida(m);
+                      const atrasada =
+                        dias != null && dias > DIAS_RECOMENDADOS_ANALISIS;
+                      return (
+                        <li
+                          key={m.id_muestra}
+                          className="flex items-center justify-between gap-3 rounded-lg border border-sky-100 bg-white px-3 py-2 text-sm"
+                        >
+                          <span className="min-w-0 truncate font-medium text-slate-900">
+                            {m.codigo_animal} · {m.especie}
+                            <span
+                              className={`ml-2 font-normal ${atrasada ? "text-red-700" : "text-sky-700"}`}
+                            >
+                              {dias == null
+                                ? ""
+                                : atrasada
+                                  ? `${dias.toFixed(1)} días`
+                                  : `${(DIAS_RECOMENDADOS_ANALISIS - dias).toFixed(1)} días restantes`}
+                            </span>
+                          </span>
+                          <Link
+                            href={`/ensayos/nuevo?muestra=${m.id_muestra}`}
+                            className="shrink-0 font-semibold text-emerald-700 hover:text-emerald-800"
+                          >
+                            Analizar
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {tirasPendientes.length > 3 && (
+                    <Link
+                      href="/prioridades"
+                      className="mt-2 inline-block text-sm font-semibold text-sky-800 hover:underline"
+                    >
+                      Ver las {tirasPendientes.length} tiras pendientes →
+                    </Link>
+                  )}
                 </div>
               )}
             </CardContent>

@@ -52,7 +52,11 @@ export default function TablaMuestras({ muestras }: { muestras: Muestra[] }) {
               <td className="px-3 py-2">{fechaHora(muestra.fecha_hora_extraccion)}</td>
               <td className="px-3 py-2">{muestra.horas_transcurridas.toFixed(1)} h</td>
               <td className="px-3 py-2">
-                <Semaforo estado={muestra.estado_48h} />
+                <Semaforo
+                  estado={muestra.estado_48h}
+                  horas={muestra.horas_transcurridas}
+                  analizada={muestra.analizada}
+                />
               </td>
               <td className="px-3 py-2">
                 <div className="flex flex-wrap gap-1.5">
@@ -67,8 +71,10 @@ export default function TablaMuestras({ muestras }: { muestras: Muestra[] }) {
                     className="rounded border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
                   >
                     {muestra.estado_48h === "procesada"
-                      ? "Nuevo ensayo"
-                      : "Procesar"}
+                      ? muestra.analizada
+                        ? "Nuevo ensayo"
+                        : "Analizar tira"
+                      : "Analizar"}
                   </Link>
                 </div>
               </td>

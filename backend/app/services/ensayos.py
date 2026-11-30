@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.schemas.ensayos import EnsayoIn
@@ -251,15 +251,16 @@ def _a_datetime_aware(valor: Any) -> datetime | None:
     return dt
 
 
-def _validar_fecha_corrida(datos: EnsayoIn) -> datetime | None:
-    """Valida que la corrida no sea anterior a la extracción de la muestra.
+def _validar_fecha_corrida(datos: EnsayoIn) -> datetime:
+    """Valida y devuelve la fecha efectiva de la corrida.
 
-    Devuelve la fecha efectiva (aware) a guardar, o None para usar el default
-    now() de la base (que también se valida contra la extracción).
+    Si la muestra ya tiene registrada la corrida (``fecha_corrida``), se usa
+    esa fecha aunque la densitometría se guarde días después. Así el semáforo
+    de 48 h y el plazo de 15 días se calculan desde la corrida real.
     """
     filas = supabase_rest.seleccionar(
         "muestra_animal",
-        columnas="id_muestra,fecha_hora_extraccion",
+        columnas="*",
         filtros=[("id_muestra", f"eq.{datos.id_muestra}")],
         limite=1,
     )
@@ -270,18 +271,60 @@ def _validar_fecha_corrida(datos: EnsayoIn) -> datetime | None:
     if extraccion is None:
         raise EnsayoInvalido("La muestra no tiene una fecha de extracción válida")
 
-    efectiva = (
-        _a_datetime_aware(datos.fecha_corrida)
-        if datos.fecha_corrida is not None
-        else datetime.now(timezone.utc)
-    )
+    corrida_muestra = _a_datetime_aware(filas[0].get("fecha_corrida"))
+    if datos.fecha_corrida is not None:
+        efectiva = _a_datetime_aware(datos.fecha_corrida)
+    elif corrida_muestra is not None:
+        efectiva = corrida_muestra
+    else:
+        efectiva = datetime.now(timezone.utc)
+
     if efectiva is None:
         raise EnsayoInvalido("La fecha de corrida no es válida")
     if efectiva < extraccion:
         raise EnsayoInvalido(
             "La fecha de corrida no puede ser anterior a la fecha de extracción de la muestra"
         )
-    return _a_datetime_aware(datos.fecha_corrida) if datos.fecha_corrida is not None else None
+    if efectiva > datetime.now(timezone.utc) + timedelta(minutes=10):
+        raise EnsayoInvalido("La fecha de corrida no puede ser futura")
+    return efectiva
+
+
+def _registrar_corrida_en_muestra(
+    id_muestra: int, fecha_corrida: datetime, id_usuario: str
+) -> None:
+    """Completa la corrida en la muestra si todavía no estaba registrada.
+
+    Se usa como respaldo cuando el ensayo se guarda sin pasar por el modal de
+    corrida. Es best-effort: no debe impedir guardar el ensayo.
+    """
+    try:
+        cols = supabase_rest.columnas("muestra_animal")
+    except supabase_rest.SupabaseError:
+        return
+    if cols and "fecha_corrida" not in cols:
+        return
+
+    try:
+        filas = supabase_rest.seleccionar(
+            "muestra_animal",
+            columnas="fecha_corrida",
+            filtros=[("id_muestra", f"eq.{id_muestra}")],
+            limite=1,
+        )
+        if not filas or filas[0].get("fecha_corrida"):
+            return
+
+        cambios: dict[str, Any] = {"fecha_corrida": fecha_corrida.isoformat()}
+        if "corrida_registrada_por" in cols:
+            cambios["corrida_registrada_por"] = id_usuario
+        if "corrida_registrada_en" in cols:
+            cambios["corrida_registrada_en"] = datetime.now(timezone.utc).isoformat()
+        supabase_rest.actualizar(
+            "muestra_animal", cambios, [("id_muestra", f"eq.{id_muestra}")]
+        )
+    except Exception:
+        return
 
 
 def _salida(
@@ -360,8 +403,7 @@ def guardar(
         if not cols or "relacion_ag" in cols:
             fila["relacion_ag"] = relacion_ag
     supabase_rest.con_auditoria("ensayo_electroforetico", fila, id_investigador)
-    if fecha_corrida is not None:
-        fila["fecha_corrida"] = fecha_corrida.isoformat()
+    fila["fecha_corrida"] = fecha_corrida.isoformat()
 
     try:
         creados = supabase_rest.insertar("ensayo_electroforetico", [fila])
@@ -372,6 +414,10 @@ def guardar(
 
     if not creados:
         raise supabase_rest.SupabaseError("Supabase no devolvió el ensayo creado")
+
+    # Si el usuario fue directo al análisis sin registrar la corrida, se
+    # completa en la muestra para que el detalle y los plazos queden coherentes.
+    _registrar_corrida_en_muestra(datos.id_muestra, fecha_corrida, id_investigador)
 
     ensayo = creados[0]
     # Si la migración 006 no se aplicó aún, la columna relacion_ag no se devuelve.

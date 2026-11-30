@@ -73,7 +73,7 @@ const ESTADOS: { valor: "" | EstadoMuestra; texto: string }[] = [
   { valor: "verde", texto: "Verde · en plazo" },
   { valor: "amarillo", texto: "Amarillo · atención" },
   { valor: "rojo", texto: "Rojo · fuera de plazo" },
-  { valor: "procesada", texto: "Procesadas" },
+  { valor: "procesada", texto: "Tira obtenida / procesada" },
 ];
 
 export default function ExploracionCliente() {
@@ -657,14 +657,22 @@ function TablaExploracionMuestras({ filas }: { filas: FilaMuestra[] }) {
               </td>
               <td className="whitespace-nowrap px-3 py-2">{num(m.horas_transcurridas, 1)}</td>
               <td className="whitespace-nowrap px-3 py-2">
-                <Semaforo estado={m.estado_48h} />
+                <Semaforo
+                  estado={m.estado_48h}
+                  horas={m.horas_transcurridas}
+                  analizada={m.analizada}
+                />
               </td>
               <td className="whitespace-nowrap px-3 py-2">{m.ensayos.length}</td>
               <td className="whitespace-nowrap px-3 py-2 text-xs">
                 {m.investigadores.length ? m.investigadores.join(", ") : "—"}
               </td>
               <td className="whitespace-nowrap px-3 py-2 text-xs">
-                {m.ultimaCorrida ? fechaHora(m.ultimaCorrida) : "—"}
+                {m.fecha_corrida
+                  ? fechaHora(m.fecha_corrida)
+                  : m.ultimaCorrida
+                    ? fechaHora(m.ultimaCorrida)
+                    : "—"}
               </td>
               <td className="whitespace-nowrap px-3 py-2">
                 <Button
